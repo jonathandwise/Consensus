@@ -1,0 +1,16 @@
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml
+.kotlin/
+
+# Worker
+worker/node_modules/
+worker/.wrangler/
+worker/secrets.json
+worker/.dev.vars
+
+.DS_Store

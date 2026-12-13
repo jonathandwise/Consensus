@@ -1,0 +1,188 @@
+import { clamp, truncate } from './util.js';
+import { estimateNeurons } from './config.js';
+
+// Fixed vocabulary so the app can offer "hide anything flagged for ..." filters.
+// The app keeps the same keys and labels in Flags.kt.
+export const AI_FLAGS = {
+  slow_start: 'Slow start',
+  sagging_middle: 'Sags in the middle',
+  weak_ending: 'Weak ending',
+  cliffhanger: 'Ends on a cliffhanger',
+  too_long: 'Overlong',
+  confusing: 'Confusing plot',
+  violence: 'Graphic violence',
+  gore: 'Gore',
+  sexual_content: 'Sexual content',
+  jump_scares: 'Jump scares',
+  bleak: 'Bleak',
+  animal_harm: 'Animal harm',
+  shaky_cam: 'Shaky camera',
+};
+
+const MAX_TEXT_CHARS = 8000;
+const PER_ITEM_CHARS = 600;
+
+// Picks a varied set of reviews/comments within a character budget, interleaving sources.
+export function selectTexts(reviews, comments) {
+  const byLikes = [...comments].sort((a, b) => b.likes - a.likes);
+  const queues = [reviews.slice(0, 12), byLikes.slice(0, 15)];
+  const picked = [];
+  let used = 0;
+  let i = 0;
+  while (queues.some((q) => q.length)) {
+    const q = queues[i++ % queues.length];
+    const item = q.shift();
+    if (!item) continue;
+    const text = truncate(item.text, PER_ITEM_CHARS);
+    if (used + text.length > MAX_TEXT_CHARS) break;
+    picked.push({ ...item, text });
+    used += text.length;
+  }
+  return picked;
+}
+
+const SCHEMA = {
+  type: 'object',
+  properties: {
+    verdict: { type: 'string' },
+    praise: { type: 'array', items: { type: 'string' } },
+    dealbreakers: { type: 'array', items: { type: 'string' } },
+    pacing: { type: 'integer' },
+    tone: { type: 'integer' },
+    flags: { type: 'array', items: { type: 'string', enum: Object.keys(AI_FLAGS) } },
+    divisive: { type: 'boolean' },
+  },
+  required: ['verdict', 'praise', 'dealbreakers', 'pacing', 'tone', 'flags', 'divisive'],
+};
+
+export function buildMessages(meta, texts, scores) {
+  const lowData = texts.length < 3;
+  const what = meta.type === 'movie' ? 'movie' : meta.seasonLabel ? `TV series (${meta.seasonLabel})` : 'TV series';
+  const scoreLine = [
+    scores.critic !== null ? `critics ${scores.critic}/100` : null,
+    scores.audience !== null ? `audiences ${scores.audience}/100` : null,
+  ].filter(Boolean).join(', ') || 'no scores yet';
+
+  const lines = texts.map((t, n) => {
+    const tags = [t.src, t.rating ? `${t.rating}/10` : null, t.likes ? `${t.likes} likes` : null].filter(Boolean).join(', ');
+    return `${n + 1}. [${tags}] ${t.text}`;
+  });
+
+  const system = 'You distill reactions to a newly released movie or TV season into short, spoiler-free tags for a '
+    + 'discovery app that helps people decide what to watch. Base praise, deal-breakers, verdict and flags only on the '
+    + 'reviews provided, never on your own opinion or outside knowledge. Pacing and tone may also use the synopsis and '
+    + 'genres. Never reveal plot twists, deaths or endings. Reply with a single JSON object and nothing else.';
+
+  const rules = lowData
+    ? 'There are too few reviews to judge consensus. Return "verdict": "", empty "praise", "dealbreakers" and "flags", '
+      + '"divisive": false, and estimate pacing and tone from the synopsis and genres.'
+    : [
+      'Return a JSON object with these keys:',
+      '- verdict: one sentence, at most 20 words, on what reviewers agree on and who it suits.',
+      '- praise: up to 4 things reviewers repeatedly praise, each 1-4 words, lowercase (e.g. "lead performance", "tense set pieces").',
+      '- dealbreakers: up to 3 recurring complaints that would make someone skip or quit it, each 1-5 words, lowercase (e.g. "slow first hour").',
+      '- pacing: integer 0-100 (0 = slow-burn or meditative, 50 = steady, 100 = relentless).',
+      '- tone: integer 0-100 (0 = dark, bleak or heavy, 50 = mixed, 100 = light, comedic or feel-good).',
+      `- flags: only keys from this list that reviewers explicitly mention: ${Object.keys(AI_FLAGS).join(', ')}.`,
+      '- divisive: true only if reactions are sharply split.',
+      'Only list praise or complaints that at least two different reviewers make, unless there are fewer than 5 reviews.',
+    ].join('\n');
+
+  const user = [
+    `Title: ${meta.title}${meta.year ? ` (${meta.year})` : ''} - ${what}`,
+    `Genres: ${meta.genres.join(', ') || 'unknown'}`,
+    `Synopsis: ${meta.overview || 'none'}`,
+    `Scores: ${scoreLine}`,
+    '',
+    texts.length ? `Reviews and comments (${texts.length}):\n${lines.join('\n')}` : 'Reviews and comments: none yet.',
+    '',
+    rules,
+  ].join('\n');
+
+  return { messages: [{ role: 'system', content: system }, { role: 'user', content: user }], lowData };
+}
+
+// Pulls a JSON object out of whatever shape the model returned.
+export function parseAIJson(out) {
+  if (out && typeof out === 'object') {
+    if (out.response && typeof out.response === 'object') return out.response;
+    const content = out.choices?.[0]?.message?.content;
+    if (typeof content === 'string') return parseAIJson(content);
+    if (typeof out.response === 'string') return parseAIJson(out.response);
+    if ('verdict' in out || 'praise' in out) return out;
+    return null;
+  }
+  if (typeof out !== 'string') return null;
+  const text = out.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/```(?:json)?/g, '');
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  try {
+    return JSON.parse(text.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+}
+
+function cleanTags(list, max, maxWords) {
+  const out = [];
+  for (const raw of Array.isArray(list) ? list : []) {
+    const t = String(raw || '').replace(/["“”.]+/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (!t || t.split(' ').length > maxWords + 2 || out.includes(t)) continue;
+    out.push(t.length > 40 ? truncate(t, 40) : t);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+export function sanitizeAI(obj, lowData) {
+  if (!obj || typeof obj !== 'object') return null;
+  const int = (x, d) => (Number.isFinite(Number(x)) ? clamp(Math.round(Number(x)), 0, 100) : d);
+  const verdict = lowData ? '' : truncate(String(obj.verdict || '').replace(/\s+/g, ' ').trim(), 180);
+  return {
+    verdict,
+    praise: lowData ? [] : cleanTags(obj.praise, 4, 4),
+    dealbreakers: lowData ? [] : cleanTags(obj.dealbreakers, 3, 5),
+    pacing: int(obj.pacing, 50),
+    tone: int(obj.tone, 50),
+    flags: lowData ? [] : [...new Set((Array.isArray(obj.flags) ? obj.flags : []).filter((f) => f in AI_FLAGS))],
+    divisive: lowData ? false : Boolean(obj.divisive),
+    lowData,
+  };
+}
+
+async function callModel(env, model, messages, withSchema) {
+  const input = { messages, max_tokens: 450, temperature: 0.2 };
+  if (withSchema) input.response_format = { type: 'json_schema', json_schema: SCHEMA };
+  return env.AI.run(model, input);
+}
+
+/**
+ * Runs the summary. Tries JSON mode, then plain prompting, then the fallback model.
+ * Returns {ai, neurons, model} or throws if every attempt failed.
+ */
+export async function summarize(env, c, meta, texts, scores) {
+  const { messages, lowData } = buildMessages(meta, texts, scores);
+  const inTok = Math.ceil(messages.reduce((n, m) => n + m.content.length, 0) / 3.6);
+  const attempts = [[c.model, true], [c.model, false], [c.fallbackModel, true]];
+  let neurons = 0;
+  let lastErr = null;
+  for (const [model, withSchema] of attempts) {
+    try {
+      const out = await callModel(env, model, messages, withSchema);
+      const usage = out?.usage || {};
+      const outTok = usage.completion_tokens || 300;
+      neurons += estimateNeurons(model, usage.prompt_tokens || inTok, outTok);
+      const ai = sanitizeAI(parseAIJson(out), lowData);
+      if (ai) return { ai: { ...ai, model, basedOn: texts.length }, neurons, model };
+      lastErr = new Error(`${model} returned no usable JSON`);
+    } catch (e) {
+      lastErr = e;
+      // Out of free neurons for today: don't burn more attempts.
+      if (/daily|allocation|4006|quota|limit/i.test(String(e?.message))) break;
+    }
+  }
+  const err = new Error(`AI summary failed: ${lastErr?.message || 'unknown'}`);
+  err.neurons = neurons;
+  throw err;
+}

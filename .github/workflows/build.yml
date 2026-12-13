@@ -1,0 +1,145 @@
+name: Build and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  # Tests the feed Worker and, once the Cloudflare secrets exist, deploys it.
+  worker:
+    runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.prep.outputs.url }}
+    defaults:
+      run:
+        working-directory: worker
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Check Cloudflare secrets
+        id: check
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID not set yet, so the Worker was not deployed. See README."
+          fi
+
+      - name: Prepare deploy (KV namespace, URL, secrets)
+        id: prep
+        if: steps.check.outputs.deploy == 'true'
+        env:
+          TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
+          MDBLIST_KEY: ${{ secrets.MDBLIST_KEY }}
+          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: node scripts/prepare-deploy.mjs
+
+      - name: Deploy Worker
+        if: steps.check.outputs.deploy == 'true'
+        run: npx wrangler deploy
+
+      - name: Upload Worker secrets
+        if: steps.check.outputs.deploy == 'true'
+        run: |
+          if [ "$(cat secrets.json)" != "{}" ]; then npx wrangler secret bulk secrets.json; fi
+          rm -f secrets.json
+
+      - name: Run the pipeline once and show status
+        if: steps.check.outputs.deploy == 'true' && steps.prep.outputs.url != ''
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          URL: ${{ steps.prep.outputs.url }}
+        run: |
+          if [ -n "$ADMIN_TOKEN" ]; then
+            curl -s --max-time 150 "$URL/admin/run?token=$ADMIN_TOKEN" | head -c 3000 || true
+            echo
+          fi
+          curl -s --max-time 30 "$URL/status" | head -c 3000 || true
+
+  # Builds the signed APK and publishes it as a GitHub release (the app updates itself from these).
+  android:
+    needs: worker
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    env:
+      CONSENSUS_FEED_URL: ${{ needs.worker.outputs.url || vars.FEED_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Worker-only pushes don't need a new app release.
+      - name: Did the app change?
+        id: changes
+        run: |
+          BEFORE="${{ github.event.before }}"
+          if [ "${{ github.event_name }}" != "push" ] || [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            echo "android=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "$BEFORE" "${{ github.sha }}" | grep -qE '^(android/|\.github/)'; then
+            echo "android=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "android=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Only the Worker changed, so no new APK was built."
+          fi
+
+      - uses: actions/setup-java@v4
+        if: steps.changes.outputs.android == 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.changes.outputs.android == 'true'
+
+      - name: Unit tests and release APK
+        if: steps.changes.outputs.android == 'true'
+        working-directory: android
+        run: |
+          echo "Feed URL baked into this build: ${CONSENSUS_FEED_URL:-<none, app shows sample data until you set one>}"
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleRelease --no-daemon --stacktrace
+
+      - name: Rename APK
+        if: steps.changes.outputs.android == 'true'
+        run: cp android/app/build/outputs/apk/release/app-release.apk Consensus-1.0.${{ github.run_number }}.apk
+
+      - uses: actions/upload-artifact@v4
+        if: steps.changes.outputs.android == 'true'
+        with:
+          name: Consensus-1.0.${{ github.run_number }}
+          path: Consensus-*.apk
+
+      - name: Publish release
+        if: steps.changes.outputs.android == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Consensus 1.0.${{ github.run_number }}
+          files: Consensus-*.apk
+          make_latest: true
+          body: |
+            ${{ github.event.head_commit.message || 'Manual build' }}
+
+            ---
+            Consensus updates itself: open the app and tap **Update now**. First install: download the APK below on your phone and open it.

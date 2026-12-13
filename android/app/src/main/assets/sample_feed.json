@@ -1,0 +1,654 @@
+{
+ "v": 1,
+ "generatedAt": "2026-12-13T01:14:48.735Z",
+ "region": "US",
+ "windowDays": 90,
+ "count": 7,
+ "items": [
+  {
+   "key": "movie:1",
+   "type": "movie",
+   "tmdbId": 1,
+   "imdbId": null,
+   "title": "Sample: The Lantern Keeper",
+   "year": 2026,
+   "date": "2026-12-01",
+   "released": {
+    "theatrical": "2026-11-01",
+    "digital": "2026-12-01"
+   },
+   "season": null,
+   "seasonLabel": null,
+   "episodes": null,
+   "poster": null,
+   "backdrop": null,
+   "overview": "Made-up title for the demo. A lighthouse keeper finds letters that should not exist.",
+   "genres": [
+    "Drama",
+    "Mystery"
+   ],
+   "runtime": 118,
+   "cert": "PG-13",
+   "status": "Released",
+   "lang": "en",
+   "pop": 90,
+   "scores": {
+    "critic": 91,
+    "audience": 84,
+    "confidence": 0.9,
+    "split": false,
+    "scope": "title",
+    "sources": [
+     {
+      "s": "tomatoes",
+      "label": "Rotten Tomatoes",
+      "kind": "critic",
+      "score": 94,
+      "display": "94%",
+      "votes": 180
+     },
+     {
+      "s": "metacritic",
+      "label": "Metacritic",
+      "kind": "critic",
+      "score": 86,
+      "display": "86",
+      "votes": 42
+     },
+     {
+      "s": "imdb",
+      "label": "IMDb",
+      "kind": "audience",
+      "score": 81,
+      "display": "8.1",
+      "votes": 52000
+     },
+     {
+      "s": "letterboxd",
+      "label": "Letterboxd",
+      "kind": "audience",
+      "score": 80,
+      "display": "4.0/5",
+      "votes": 31000
+     }
+    ]
+   },
+   "ai": {
+    "verdict": "A quietly gripping mystery anchored by a superb lead; patient viewers are rewarded.",
+    "praise": [
+     "lead performance",
+     "atmosphere",
+     "score"
+    ],
+    "dealbreakers": [
+     "slow first act"
+    ],
+    "pacing": 28,
+    "tone": 35,
+    "flags": [
+     "slow_start"
+    ],
+    "divisive": false,
+    "lowData": false,
+    "model": "sample",
+    "basedOn": 18,
+    "at": "2026-12-12"
+   },
+   "flags": [
+    "slow_start"
+   ],
+   "providers": {
+    "stream": [
+     {
+      "id": 9001,
+      "name": "Streamly",
+      "logo": null
+     }
+    ],
+    "rent": [],
+    "buy": [],
+    "link": null
+   },
+   "tmdbUrl": null,
+   "updated": "2026-12-13T01:14:48.735Z"
+  },
+  {
+   "key": "movie:2",
+   "type": "movie",
+   "tmdbId": 2,
+   "imdbId": null,
+   "title": "Sample: Turbo Tuesday",
+   "year": 2026,
+   "date": "2026-11-23",
+   "released": {
+    "theatrical": "2026-10-24",
+    "digital": "2026-11-23"
+   },
+   "season": null,
+   "seasonLabel": null,
+   "episodes": null,
+   "poster": null,
+   "backdrop": null,
+   "overview": "Made-up title for the demo. A courier has one day to deliver a very loud package.",
+   "genres": [
+    "Action",
+    "Comedy"
+   ],
+   "runtime": 118,
+   "cert": "PG-13",
+   "status": "Released",
+   "lang": "en",
+   "pop": 120,
+   "scores": {
+    "critic": 58,
+    "audience": 79,
+    "confidence": 0.8,
+    "split": true,
+    "scope": "title",
+    "sources": [
+     {
+      "s": "tomatoes",
+      "label": "Rotten Tomatoes",
+      "kind": "critic",
+      "score": 55,
+      "display": "55%",
+      "votes": 140
+     },
+     {
+      "s": "imdb",
+      "label": "IMDb",
+      "kind": "audience",
+      "score": 74,
+      "display": "7.4",
+      "votes": 88000
+     },
+     {
+      "s": "popcorn",
+      "label": "RT Popcornmeter",
+      "kind": "audience",
+      "score": 88,
+      "display": "88%",
+      "votes": null
+     }
+    ]
+   },
+   "ai": {
+    "verdict": "Critics found it thin, but audiences love the chase sequences and goofy energy.",
+    "praise": [
+     "car chases",
+     "comic timing"
+    ],
+    "dealbreakers": [
+     "paper-thin plot",
+     "overlong finale"
+    ],
+    "pacing": 92,
+    "tone": 82,
+    "flags": [
+     "too_long"
+    ],
+    "divisive": false,
+    "lowData": false,
+    "model": "sample",
+    "basedOn": 18,
+    "at": "2026-12-12"
+   },
+   "flags": [
+    "too_long",
+    "split"
+   ],
+   "providers": {
+    "stream": [
+     {
+      "id": 9001,
+      "name": "Streamly",
+      "logo": null
+     },
+     {
+      "id": 9002,
+      "name": "FlixHub",
+      "logo": null
+     }
+    ],
+    "rent": [],
+    "buy": [],
+    "link": null
+   },
+   "tmdbUrl": null,
+   "updated": "2026-12-13T01:14:48.735Z"
+  },
+  {
+   "key": "tv:3",
+   "type": "tv",
+   "tmdbId": 3,
+   "imdbId": null,
+   "title": "Sample: Northern Line",
+   "year": 2026,
+   "date": "2026-12-05",
+   "released": null,
+   "season": 2,
+   "seasonLabel": "Season 2",
+   "episodes": 8,
+   "poster": null,
+   "backdrop": null,
+   "overview": "Made-up title for the demo. Detectives work cases along a frozen rail line.",
+   "genres": [
+    "Crime",
+    "Drama"
+   ],
+   "runtime": 50,
+   "cert": "TV-MA",
+   "status": "Returning Series",
+   "lang": "en",
+   "pop": 75,
+   "scores": {
+    "critic": 88,
+    "audience": 86,
+    "confidence": 0.75,
+    "split": false,
+    "scope": "series",
+    "sources": [
+     {
+      "s": "tomatoes",
+      "label": "Rotten Tomatoes",
+      "kind": "critic",
+      "score": 90,
+      "display": "90%",
+      "votes": 40
+     },
+     {
+      "s": "imdb",
+      "label": "IMDb",
+      "kind": "audience",
+      "score": 85,
+      "display": "8.5",
+      "votes": 12000
+     },
+     {
+      "s": "trakt",
+      "label": "Trakt",
+      "kind": "audience",
+      "score": 84,
+      "display": "84%",
+      "votes": 900
+     }
+    ]
+   },
+   "ai": {
+    "verdict": "A stronger second season with tighter cases and a gut-punch midseason turn.",
+    "praise": [
+     "tight plotting",
+     "ensemble cast"
+    ],
+    "dealbreakers": [
+     "bleak tone"
+    ],
+    "pacing": 55,
+    "tone": 12,
+    "flags": [
+     "bleak",
+     "violence"
+    ],
+    "divisive": false,
+    "lowData": false,
+    "model": "sample",
+    "basedOn": 18,
+    "at": "2026-12-12"
+   },
+   "flags": [
+    "bleak",
+    "violence"
+   ],
+   "providers": {
+    "stream": [
+     {
+      "id": 9002,
+      "name": "FlixHub",
+      "logo": null
+     }
+    ],
+    "rent": [],
+    "buy": [],
+    "link": null
+   },
+   "tmdbUrl": null,
+   "updated": "2026-12-13T01:14:48.735Z"
+  },
+  {
+   "key": "tv:4",
+   "type": "tv",
+   "tmdbId": 4,
+   "imdbId": null,
+   "title": "Sample: Small Kitchen, Big Dreams",
+   "year": 2026,
+   "date": "2026-11-18",
+   "released": null,
+   "season": null,
+   "seasonLabel": null,
+   "episodes": 8,
+   "poster": null,
+   "backdrop": null,
+   "overview": "Made-up title for the demo. Three roommates open a restaurant in a studio apartment.",
+   "genres": [
+    "Comedy"
+   ],
+   "runtime": 50,
+   "cert": "TV-PG",
+   "status": "Returning Series",
+   "lang": "en",
+   "pop": 40,
+   "scores": {
+    "critic": 79,
+    "audience": 82,
+    "confidence": 0.5,
+    "split": false,
+    "scope": "title",
+    "sources": [
+     {
+      "s": "tomatoes",
+      "label": "Rotten Tomatoes",
+      "kind": "critic",
+      "score": 80,
+      "display": "80%",
+      "votes": 15
+     },
+     {
+      "s": "imdb",
+      "label": "IMDb",
+      "kind": "audience",
+      "score": 78,
+      "display": "7.8",
+      "votes": 2100
+     }
+    ]
+   },
+   "ai": {
+    "verdict": "Warm, funny comfort viewing; the jokes land more often than not.",
+    "praise": [
+     "cozy vibe",
+     "chemistry"
+    ],
+    "dealbreakers": [
+     "predictable arcs"
+    ],
+    "pacing": 62,
+    "tone": 90,
+    "flags": [],
+    "divisive": false,
+    "lowData": false,
+    "model": "sample",
+    "basedOn": 18,
+    "at": "2026-12-12"
+   },
+   "flags": [],
+   "providers": {
+    "stream": [
+     {
+      "id": 9001,
+      "name": "Streamly",
+      "logo": null
+     }
+    ],
+    "rent": [],
+    "buy": [],
+    "link": null
+   },
+   "tmdbUrl": null,
+   "updated": "2026-12-13T01:14:48.735Z"
+  },
+  {
+   "key": "movie:5",
+   "type": "movie",
+   "tmdbId": 5,
+   "imdbId": null,
+   "title": "Sample: Echo Chamber",
+   "year": 2026,
+   "date": "2026-11-03",
+   "released": {
+    "theatrical": "2026-10-04",
+    "digital": "2026-11-03"
+   },
+   "season": null,
+   "seasonLabel": null,
+   "episodes": null,
+   "poster": null,
+   "backdrop": null,
+   "overview": "Made-up title for the demo. A podcast crew records something in an abandoned studio.",
+   "genres": [
+    "Horror",
+    "Thriller"
+   ],
+   "runtime": 118,
+   "cert": "R",
+   "status": "Released",
+   "lang": "en",
+   "pop": 60,
+   "scores": {
+    "critic": 72,
+    "audience": 48,
+    "confidence": 0.7,
+    "split": true,
+    "scope": "title",
+    "sources": [
+     {
+      "s": "tomatoes",
+      "label": "Rotten Tomatoes",
+      "kind": "critic",
+      "score": 74,
+      "display": "74%",
+      "votes": 90
+     },
+     {
+      "s": "imdb",
+      "label": "IMDb",
+      "kind": "audience",
+      "score": 52,
+      "display": "5.2",
+      "votes": 30000
+     },
+     {
+      "s": "letterboxd",
+      "label": "Letterboxd",
+      "kind": "audience",
+      "score": 54,
+      "display": "2.7/5",
+      "votes": 20000
+     }
+    ]
+   },
+   "ai": {
+    "verdict": "Effective sound design and scares, undercut by a muddled final act.",
+    "praise": [
+     "sound design",
+     "creepy first half"
+    ],
+    "dealbreakers": [
+     "confusing ending",
+     "cheap jump scares"
+    ],
+    "pacing": 70,
+    "tone": 8,
+    "flags": [
+     "jump_scares",
+     "weak_ending",
+     "gore"
+    ],
+    "divisive": false,
+    "lowData": false,
+    "model": "sample",
+    "basedOn": 18,
+    "at": "2026-12-12"
+   },
+   "flags": [
+    "jump_scares",
+    "weak_ending",
+    "gore",
+    "split"
+   ],
+   "providers": {
+    "stream": [],
+    "rent": [],
+    "buy": [],
+    "link": null
+   },
+   "tmdbUrl": null,
+   "updated": "2026-12-13T01:14:48.735Z"
+  },
+  {
+   "key": "movie:6",
+   "type": "movie",
+   "tmdbId": 6,
+   "imdbId": null,
+   "title": "Sample: Paper Moons",
+   "year": 2026,
+   "date": "2026-10-04",
+   "released": {
+    "theatrical": "2026-09-04",
+    "digital": "2026-10-04"
+   },
+   "season": null,
+   "seasonLabel": null,
+   "episodes": null,
+   "poster": null,
+   "backdrop": null,
+   "overview": "Made-up title for the demo. A girl builds a moon out of origami to bring her grandfather home.",
+   "genres": [
+    "Animation",
+    "Family"
+   ],
+   "runtime": 118,
+   "cert": "PG",
+   "status": "Released",
+   "lang": "ja",
+   "pop": 30,
+   "scores": {
+    "critic": 85,
+    "audience": 80,
+    "confidence": 0.6,
+    "split": false,
+    "scope": "title",
+    "sources": [
+     {
+      "s": "tomatoes",
+      "label": "Rotten Tomatoes",
+      "kind": "critic",
+      "score": 88,
+      "display": "88%",
+      "votes": 35
+     },
+     {
+      "s": "letterboxd",
+      "label": "Letterboxd",
+      "kind": "audience",
+      "score": 82,
+      "display": "4.1/5",
+      "votes": 9000
+     }
+    ]
+   },
+   "ai": {
+    "verdict": "Gorgeous hand-drawn animation and a tender story for all ages.",
+    "praise": [
+     "animation",
+     "emotional story"
+    ],
+    "dealbreakers": [],
+    "pacing": 30,
+    "tone": 70,
+    "flags": [],
+    "divisive": false,
+    "lowData": false,
+    "model": "sample",
+    "basedOn": 18,
+    "at": "2026-12-12"
+   },
+   "flags": [
+    "subtitles"
+   ],
+   "providers": {
+    "stream": [
+     {
+      "id": 9002,
+      "name": "FlixHub",
+      "logo": null
+     }
+    ],
+    "rent": [],
+    "buy": [],
+    "link": null
+   },
+   "tmdbUrl": null,
+   "updated": "2026-12-13T01:14:48.735Z"
+  },
+  {
+   "key": "tv:7",
+   "type": "tv",
+   "tmdbId": 7,
+   "imdbId": null,
+   "title": "Sample: Launch Window",
+   "year": 2026,
+   "date": "2026-12-10",
+   "released": null,
+   "season": null,
+   "seasonLabel": null,
+   "episodes": 8,
+   "poster": null,
+   "backdrop": null,
+   "overview": "Made-up title for the demo. A space agency intern accidentally becomes mission control.",
+   "genres": [
+    "Science Fiction",
+    "Drama"
+   ],
+   "runtime": 50,
+   "cert": "TV-14",
+   "status": "Returning Series",
+   "lang": "en",
+   "pop": 55,
+   "scores": {
+    "critic": null,
+    "audience": 70,
+    "confidence": 0.15,
+    "split": false,
+    "scope": "title",
+    "sources": [
+     {
+      "s": "imdb",
+      "label": "IMDb",
+      "kind": "audience",
+      "score": 70,
+      "display": "7.0",
+      "votes": 300
+     }
+    ]
+   },
+   "ai": {
+    "verdict": "",
+    "praise": [],
+    "dealbreakers": [],
+    "pacing": 60,
+    "tone": 55,
+    "flags": [],
+    "divisive": false,
+    "lowData": true,
+    "model": "sample",
+    "basedOn": 1,
+    "at": "2026-12-12"
+   },
+   "flags": [],
+   "providers": {
+    "stream": [
+     {
+      "id": 9001,
+      "name": "Streamly",
+      "logo": null
+     }
+    ],
+    "rent": [],
+    "buy": [],
+    "link": null
+   },
+   "tmdbUrl": null,
+   "updated": "2026-12-13T01:14:48.735Z"
+  }
+ ]
+}

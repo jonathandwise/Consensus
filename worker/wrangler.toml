@@ -1,0 +1,30 @@
+name = "consensus"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+# Runs every 15 minutes. Each run discovers new releases once a day, then enriches a few titles.
+[triggers]
+crons = ["*/15 * * * *"]
+
+[ai]
+binding = "AI"
+
+# The GitHub Actions deploy fills in the id (it creates the "consensus-feed" namespace if needed).
+[[kv_namespaces]]
+binding = "KV"
+id = "__KV_NAMESPACE_ID__"
+
+[vars]
+REGION = "US"
+WINDOW_DAYS = "90"
+BATCH_SIZE = "4"
+AI_MODEL = "@cf/google/gemma-4-26b-a4b-it"
+AI_FALLBACK_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+DAILY_NEURON_BUDGET = "9000"
+
+[observability]
+enabled = true
+
+# Secrets (set by the deploy workflow from GitHub secrets, never stored here):
+#   TMDB_TOKEN, MDBLIST_KEY, TRAKT_CLIENT_ID, ADMIN_TOKEN
