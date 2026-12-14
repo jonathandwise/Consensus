@@ -161,10 +161,24 @@ export function sanitizeAI(obj, lowData) {
   };
 }
 
+// Models that "think" before answering need room for that, or they run out before writing the JSON.
+const REASONING = /gemma-4|qwen3|gpt-oss|glm-4|deepseek-r1|qwq/i;
+
 async function callModel(env, model, messages, withSchema) {
-  const input = { messages, max_tokens: 450, temperature: 0.2 };
+  const thinks = REASONING.test(model);
+  const input = { messages, max_tokens: thinks ? 1600 : 450, temperature: 0.2 };
+  if (thinks) input.reasoning_effort = 'low';
   if (withSchema) input.response_format = { type: 'json_schema', json_schema: SCHEMA };
   return env.AI.run(model, input);
+}
+
+// Short description of an unusable reply, for /status.
+function describe(out) {
+  if (!out || typeof out !== 'object') return typeof out;
+  const choice = out.choices?.[0];
+  const content = choice ? choice.message?.content : out.response;
+  const len = typeof content === 'string' ? content.length : content ? 'object' : 0;
+  return `keys ${Object.keys(out).join(',')}; content ${len}${choice?.finish_reason ? `; finish ${choice.finish_reason}` : ''}`;
 }
 
 /**
@@ -177,22 +191,27 @@ export async function summarize(env, c, meta, texts, scores) {
   const attempts = [[c.model, true], [c.model, false], [c.fallbackModel, true]];
   let neurons = 0;
   let lastErr = null;
+  const notes = [];
   for (const [model, withSchema] of attempts) {
+    const name = `${model.split('/').pop()}${withSchema ? ' (json mode)' : ''}`;
     try {
       const out = await callModel(env, model, messages, withSchema);
       const usage = out?.usage || {};
       const outTok = usage.completion_tokens || 300;
       neurons += estimateNeurons(model, usage.prompt_tokens || inTok, outTok);
       const ai = sanitizeAI(parseAIJson(out), lowData);
-      if (ai) return { ai: { ...ai, model, basedOn: texts.length }, neurons, model };
+      if (ai) return { ai: { ...ai, model, basedOn: texts.length }, neurons, model, notes };
       lastErr = new Error(`${model} returned no usable JSON`);
+      notes.push(`${name}: no JSON (${describe(out)})`);
     } catch (e) {
       lastErr = e;
+      notes.push(`${name}: ${String(e?.message || e).slice(0, 160)}`);
       // Out of free neurons for today: don't burn more attempts.
-      if (/daily|allocation|4006|quota|limit/i.test(String(e?.message))) break;
+      if (/daily|allocation|4006|quota/i.test(String(e?.message))) break;
     }
   }
   const err = new Error(`AI summary failed: ${lastErr?.message || 'unknown'}`);
   err.neurons = neurons;
+  err.notes = notes;
   throw err;
 }

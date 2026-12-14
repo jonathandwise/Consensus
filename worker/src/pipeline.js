@@ -167,6 +167,7 @@ export async function buildRecord(env, c, run, key, entry, prev, nowMs, aiPlan) 
   let aiRan = false;
   let aiPending = false;
   let aiError = null;
+  let aiNotes = [];
   if (needAI) {
     if (aiPlan.allowed()) {
       try {
@@ -174,10 +175,12 @@ export async function buildRecord(env, c, run, key, entry, prev, nowMs, aiPlan) 
         ai = { ...r.ai, at: today };
         neurons = r.neurons;
         aiRan = true;
+        aiNotes = r.notes;
       } catch (e) {
         neurons = e.neurons || 0;
         aiPending = true;
         aiError = e;
+        aiNotes = e.notes || [];
       }
     } else {
       aiPending = true;
@@ -226,6 +229,8 @@ export async function buildRecord(env, c, run, key, entry, prev, nowMs, aiPlan) 
     scores: mdb.ratings.length,
     mdblist: mdb.note || 'ok',
     textsUsed: texts.length,
+    model: aiRan ? ai.model.split('/').pop() : undefined,
+    aiNotes: aiNotes.length ? aiNotes : undefined,
   };
   return { record, nText, aiRan, aiPending, aiError, neurons, texts, meta, scores, sources, mdbNote: mdb.note };
 }

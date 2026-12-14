@@ -86,3 +86,21 @@ test('helpers: text cleanup, genres, release info, seasons, MDBList parsing', ()
   assert.equal(latestSeason({ seasons: [{ season_number: 1, air_date: '2025-01-01' }, { season_number: 2, air_date: '2027-01-01' }] }, '2026-12-12').season_number, 1);
   assert.deepEqual(parseMdblistRatings({ ratings: [{ source: 'Tomatoes', value: 90, score: 90, votes: 10 }] }), [{ source: 'tomatoes', value: 90, score: 90, votes: 10 }]);
 });
+
+test('reasoning models get room to think; failures are explained', async () => {
+  const { summarize } = await import('../src/ai.js');
+  const { config } = await import('../src/config.js');
+  const seen = [];
+  const env = { AI: { run: async (model, input) => {
+    seen.push({ model, max: input.max_tokens, effort: input.reasoning_effort });
+    if (model.includes('gemma')) return { choices: [{ message: { content: null }, finish_reason: 'length' }], usage: {} };
+    return { response: { verdict: 'ok', praise: [], dealbreakers: [], pacing: 5, tone: 5, flags: [], divisive: false } };
+  } } };
+  const r = await summarize(env, config({}), { type: 'movie', title: 'X', genres: [], overview: '' }, [{ src: 'TMDB review', text: 'a b c', likes: 0 }, { src: 'TMDB review', text: 'd e f', likes: 0 }, { src: 'TMDB review', text: 'g h', likes: 0 }], { critic: null, audience: null });
+  assert.equal(seen[0].max, 1600);
+  assert.equal(seen[0].effort, 'low');
+  assert.equal(seen[2].max, 450, 'llama fallback keeps the short limit');
+  assert.equal(seen[2].effort, undefined);
+  assert.match(r.notes[0], /gemma-4-26b-a4b-it \(json mode\): no JSON .*finish length/);
+  assert.equal(r.ai.pacing, 44);
+});
