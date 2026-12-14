@@ -87,20 +87,28 @@ test('helpers: text cleanup, genres, release info, seasons, MDBList parsing', ()
   assert.deepEqual(parseMdblistRatings({ ratings: [{ source: 'Tomatoes', value: 90, score: 90, votes: 10 }] }), [{ source: 'tomatoes', value: 90, score: 90, votes: 10 }]);
 });
 
-test('reasoning models get room to think; failures are explained', async () => {
+test('thinking is switched off, failures are explained, each model gets one try', async () => {
   const { summarize } = await import('../src/ai.js');
   const { config } = await import('../src/config.js');
   const seen = [];
   const env = { AI: { run: async (model, input) => {
-    seen.push({ model, max: input.max_tokens, effort: input.reasoning_effort });
+    seen.push({ model, json: Boolean(input.response_format), kwargs: input.chat_template_kwargs, last: input.messages.at(-1).content.slice(-9) });
     if (model.includes('gemma')) return { choices: [{ message: { content: null }, finish_reason: 'length' }], usage: {} };
-    return { response: { verdict: 'ok', praise: [], dealbreakers: [], pacing: 5, tone: 5, flags: [], divisive: false } };
+    if (model.includes('qwen') && input.response_format) throw new Error('response_format not supported');
+    return { response: '<think></think>{"verdict":"ok","praise":[],"dealbreakers":[],"pacing":5,"tone":5,"flags":[],"divisive":false}' };
   } } };
-  const r = await summarize(env, config({}), { type: 'movie', title: 'X', genres: [], overview: '' }, [{ src: 'TMDB review', text: 'a b c', likes: 0 }, { src: 'TMDB review', text: 'd e f', likes: 0 }, { src: 'TMDB review', text: 'g h', likes: 0 }], { critic: null, audience: null });
-  assert.equal(seen[0].max, 1600);
-  assert.equal(seen[0].effort, 'low');
-  assert.equal(seen[2].max, 450, 'llama fallback keeps the short limit');
-  assert.equal(seen[2].effort, undefined);
+  const texts = [1, 2, 3].map((n) => ({ src: 'TMDB review', text: `review ${n}`, likes: 0 }));
+  const r = await summarize(env, config({}), { type: 'movie', title: 'X', genres: [], overview: '' }, texts, { critic: null, audience: null });
+  assert.deepEqual(seen.map((x) => [x.model.split('/').pop(), x.json]), [
+    ['gemma-4-26b-a4b-it', true], ['qwen3-30b-a3b-fp8', true], ['qwen3-30b-a3b-fp8', false],
+  ]);
+  assert.deepEqual(seen[0].kwargs, { enable_thinking: false });
+  assert.equal(seen[1].last, '/no_think');
+  assert.equal(r.model, '@cf/qwen/qwen3-30b-a3b-fp8');
   assert.match(r.notes[0], /gemma-4-26b-a4b-it \(json mode\): no JSON .*finish length/);
   assert.equal(r.ai.pacing, 44);
+  const llama = config({ AI_MODELS: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' });
+  seen.length = 0;
+  await summarize(env, llama, { type: 'movie', title: 'X', genres: [], overview: '' }, texts, { critic: null, audience: null });
+  assert.equal(seen[0].kwargs, undefined, 'non-thinking models get no extra settings');
 });

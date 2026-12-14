@@ -5,13 +5,16 @@ function num(v, d) {
   return Number.isFinite(x) && x > 0 ? x : d;
 }
 
+const DEFAULT_MODELS = '@cf/google/gemma-4-26b-a4b-it,@cf/qwen/qwen3-30b-a3b-fp8,@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+
 export function config(env) {
   return {
     region: (env.REGION || 'US').toUpperCase(),
     windowDays: num(env.WINDOW_DAYS, 90),
     batchSize: num(env.BATCH_SIZE, 2),
-    model: env.AI_MODEL || '@cf/google/gemma-4-26b-a4b-it',
-    fallbackModel: env.AI_FALLBACK_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+    // Tried in order until one returns usable JSON.
+    models: (env.AI_MODELS || [env.AI_MODEL, env.AI_FALLBACK_MODEL].filter(Boolean).join(',') || DEFAULT_MODELS)
+      .split(',').map((m) => m.trim()).filter(Boolean),
     neuronBudget: num(env.DAILY_NEURON_BUDGET, 9000),
     moviePages: num(env.MOVIE_PAGES, 8),
     tvNewPages: num(env.TV_NEW_PAGES, 4),

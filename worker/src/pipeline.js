@@ -393,7 +393,7 @@ export async function statusOf(env, nowMs = Date.now()) {
     lastDiscover: state.lastDiscover,
     neuronsToday: state.budget?.day === isoDay(nowMs) ? Math.round(state.budget.neurons) : 0,
     neuronBudget: c.neuronBudget,
-    model: c.model,
+    models: c.models.map((m) => m.split('/').pop()),
     keys: {
       tmdb: Boolean(env.TMDB_TOKEN),
       mdblist: Boolean(env.MDBLIST_KEY),

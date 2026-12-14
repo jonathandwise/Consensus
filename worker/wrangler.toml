@@ -20,8 +20,8 @@ id = "__KV_NAMESPACE_ID__"
 REGION = "US"
 WINDOW_DAYS = "90"
 BATCH_SIZE = "2"
-AI_MODEL = "@cf/google/gemma-4-26b-a4b-it"
-AI_FALLBACK_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+# Tried in order until one returns usable JSON; /status shows which one wrote each summary.
+AI_MODELS = "@cf/google/gemma-4-26b-a4b-it,@cf/qwen/qwen3-30b-a3b-fp8,@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 DAILY_NEURON_BUDGET = "9000"
 
 [observability]

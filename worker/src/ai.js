@@ -161,13 +161,18 @@ export function sanitizeAI(obj, lowData) {
   };
 }
 
-// Models that "think" before answering need room for that, or they run out before writing the JSON.
-const REASONING = /gemma-4|qwen3|gpt-oss|glm-4|deepseek-r1|qwq/i;
+// Models that "think" before answering can spend the whole token allowance thinking and never
+// write the JSON, so thinking is switched off for them.
+const THINKERS = /gemma-4|qwen3|glm-4|deepseek-r1|qwq/i;
 
 async function callModel(env, model, messages, withSchema) {
-  const thinks = REASONING.test(model);
-  const input = { messages, max_tokens: thinks ? 1600 : 450, temperature: 0.2 };
-  if (thinks) input.reasoning_effort = 'low';
+  let msgs = messages;
+  const input = { max_tokens: 700, temperature: 0.2 };
+  if (THINKERS.test(model)) input.chat_template_kwargs = { enable_thinking: false };
+  if (/qwen3/i.test(model)) {
+    msgs = messages.map((m, i) => (i === messages.length - 1 ? { ...m, content: `${m.content}\n/no_think` } : m));
+  }
+  input.messages = msgs;
   if (withSchema) input.response_format = { type: 'json_schema', json_schema: SCHEMA };
   return env.AI.run(model, input);
 }
@@ -188,28 +193,34 @@ function describe(out) {
 export async function summarize(env, c, meta, texts, scores) {
   const { messages, lowData } = buildMessages(meta, texts, scores);
   const inTok = Math.ceil(messages.reduce((n, m) => n + m.content.length, 0) / 3.6);
-  const attempts = [[c.model, true], [c.model, false], [c.fallbackModel, true]];
   let neurons = 0;
   let lastErr = null;
   const notes = [];
-  for (const [model, withSchema] of attempts) {
-    const name = `${model.split('/').pop()}${withSchema ? ' (json mode)' : ''}`;
-    try {
-      const out = await callModel(env, model, messages, withSchema);
-      const usage = out?.usage || {};
-      const outTok = usage.completion_tokens || 300;
-      neurons += estimateNeurons(model, usage.prompt_tokens || inTok, outTok);
-      const ai = sanitizeAI(parseAIJson(out), lowData);
-      if (ai) return { ai: { ...ai, model, basedOn: texts.length }, neurons, model, notes };
-      lastErr = new Error(`${model} returned no usable JSON`);
-      notes.push(`${name}: no JSON (${describe(out)})`);
-    } catch (e) {
-      lastErr = e;
-      notes.push(`${name}: ${String(e?.message || e).slice(0, 160)}`);
-      // Out of free neurons for today: don't burn more attempts.
-      if (/daily|allocation|4006|quota/i.test(String(e?.message))) break;
+  for (const model of c.models) {
+    // JSON mode first; plain prompting only if this model rejects JSON mode outright.
+    for (const withSchema of [true, false]) {
+      const name = `${model.split('/').pop()}${withSchema ? ' (json mode)' : ''}`;
+      try {
+        const out = await callModel(env, model, messages, withSchema);
+        const usage = out?.usage || {};
+        neurons += estimateNeurons(model, usage.prompt_tokens || inTok, usage.completion_tokens || 300);
+        const ai = sanitizeAI(parseAIJson(out), lowData);
+        if (ai) return { ai: { ...ai, model, basedOn: texts.length }, neurons, model, notes };
+        lastErr = new Error(`${model} returned no usable JSON`);
+        notes.push(`${name}: no JSON (${describe(out)})`);
+        break;
+      } catch (e) {
+        lastErr = e;
+        notes.push(`${name}: ${String(e?.message || e).slice(0, 160)}`);
+        // Out of free neurons for today: don't burn more attempts.
+        if (/daily|allocation|4006|quota/i.test(String(e?.message))) return fail(lastErr, neurons, notes);
+      }
     }
   }
+  return fail(lastErr, neurons, notes);
+}
+
+function fail(lastErr, neurons, notes) {
   const err = new Error(`AI summary failed: ${lastErr?.message || 'unknown'}`);
   err.neurons = neurons;
   err.notes = notes;
