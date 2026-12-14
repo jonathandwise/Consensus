@@ -54,6 +54,10 @@ test('AI sanitizing clamps numbers, cleans tags and filters flags', () => {
   assert.equal(a.tone, 0);
   assert.deepEqual(a.flags, ['gore']);
   assert.equal(a.divisive, true);
+  const scale = sanitizeAI({ verdict: 'v', praise: [], dealbreakers: [], pacing: 1, tone: 10, flags: [] }, false);
+  assert.deepEqual([scale.pacing, scale.tone], [0, 100], '1-10 answers map onto 0-100');
+  assert.equal(sanitizeAI({ pacing: 5.5, tone: '7' }, true).pacing, 50);
+  assert.equal(sanitizeAI({ pacing: null }, true).pacing, 50);
   const low = sanitizeAI({ verdict: 'x', praise: ['y'], pacing: 30, tone: 70, flags: ['gore'] }, true);
   assert.deepEqual([low.verdict, low.praise, low.flags, low.pacing], ['', [], [], 30]);
 });

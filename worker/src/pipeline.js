@@ -5,7 +5,7 @@ import {
 } from './tmdb.js';
 import { fetchMdblist, fetchTraktComments, tmdbReviews } from './sources.js';
 import { computeScores } from './scoring.js';
-import { buildMessages, selectTexts, summarize } from './ai.js';
+import { AI_VERSION, buildMessages, selectTexts, summarize } from './ai.js';
 
 export const STATE_KEY = 'state';
 export const FEED_KEY = 'feed';
@@ -137,7 +137,7 @@ export async function buildRecord(env, c, run, key, entry, prev, nowMs, aiPlan) 
   const imdbId = d.external_ids?.imdb_id || d.imdb_id || null;
   const [mdb, comments] = await Promise.all([
     fetchMdblist(run, env, type, id),
-    fetchTraktComments(run, env, type, imdbId, season),
+    fetchTraktComments(run, env, type, imdbId, season, date),
   ]);
   const reviews = tmdbReviews(d, seasonLabel ? date : null);
   const texts = selectTexts(reviews.items, comments.items);
@@ -157,6 +157,7 @@ export async function buildRecord(env, c, run, key, entry, prev, nowMs, aiPlan) 
   const prevAI = prev?.ai || null;
   const lastN = entry.nText || 0;
   const needAI = !prevAI
+    || prevAI.v !== AI_VERSION
     || (prevAI.lowData && texts.length >= 3)
     || nText >= Math.max(lastN * 1.5, lastN + 4)
     || (nText > lastN && nowMs - (entry.aiAt || 0) > 14 * DAY);
@@ -218,7 +219,15 @@ export async function buildRecord(env, c, run, key, entry, prev, nowMs, aiPlan) 
     tmdbUrl: `https://www.themoviedb.org/${type}/${id}`,
     updated: new Date(nowMs).toISOString(),
   };
-  return { record, nText, aiRan, aiPending, aiError, neurons, texts, meta, scores, mdbNote: mdb.note };
+  const sources = {
+    tmdbReviews: reviews.total,
+    traktComments: comments.total,
+    traktHttp: comments.status,
+    scores: mdb.ratings.length,
+    mdblist: mdb.note || 'ok',
+    textsUsed: texts.length,
+  };
+  return { record, nText, aiRan, aiPending, aiError, neurons, texts, meta, scores, sources, mdbNote: mdb.note };
 }
 
 async function processTitle(env, c, run, state, key, entry, nowMs) {
@@ -245,6 +254,14 @@ async function processTitle(env, c, run, state, key, entry, nowMs) {
   }
   state.budget.neurons += r.neurons;
   if (r.aiError) logError(state, key, r.aiError);
+  // What each source returned for the last few titles, shown on /status for troubleshooting.
+  state.recent = [{
+    key,
+    title: r.record.title,
+    at: new Date(nowMs).toISOString(),
+    ...r.sources,
+    ai: r.aiRan ? 'summarized' : r.aiPending ? 'pending' : 'kept',
+  }, ...(state.recent || [])].slice(0, 12);
   await env.KV.put(titleKey(key), JSON.stringify(r.record));
   Object.assign(entry, {
     title: r.record.title,
@@ -325,7 +342,7 @@ export async function runPipeline(env, nowMs = Date.now(), opts = {}) {
   // Discovery gets a run to itself so each run stays inside the free plan's 10 ms CPU limit.
   const picks = summary.discovered && !opts.alsoProcess ? [] : pickBatch(state, nowMs, opts.limit || c.batchSize, aiRoom);
   for (const [key, entry] of picks) {
-    if (run.sub.left < 4) break;
+    if (run.sub.left < 5) break;
     try {
       const r = await processTitle(env, c, run, state, key, entry, nowMs);
       stateChanged = true;
@@ -379,6 +396,7 @@ export async function statusOf(env, nowMs = Date.now()) {
       ai: Boolean(env.AI),
     },
     recentErrors: state.errors || [],
+    recentTitles: state.recent || [],
   };
 }
 

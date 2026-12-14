@@ -174,3 +174,28 @@ test('only the start of long reviews is cleaned (CPU)', async () => {
   assert.ok(r.items.every((x) => x.text.length <= 900 && !x.text.includes('*')));
   assert.equal(r.items[0].date, '2026-11-28');
 });
+
+test('returning seasons also read recent show comments; /status lists per-title source counts', async () => {
+  const env = makeEnv();
+  await fill(env);
+  assert.ok(fetchFn.log.some((u) => u.includes('/shows/tt251/seasons/2/comments/likes')));
+  assert.ok(fetchFn.log.some((u) => u.includes('/shows/tt251/comments/newest')));
+  const st = await (await worker.fetch(new Request('https://w/status'), env)).json();
+  const m = st.recentTitles.find((x) => x.key === 'movie:101');
+  assert.deepEqual([m.tmdbReviews, m.traktComments, m.traktHttp, m.textsUsed, m.ai], [2, 2, '200', 4, 'summarized']);
+  const show = st.recentTitles.find((x) => x.key === 'tv:251');
+  assert.equal(show.traktHttp, '200+200');
+});
+
+test('older summaries are redone once after a prompt change', async () => {
+  const env = makeEnv();
+  await fill(env);
+  const key = 't:movie:101';
+  const rec = JSON.parse(await env.KV.get(key));
+  rec.ai.v = 1;
+  await env.KV.put(key, JSON.stringify(rec));
+  const before = env.AI.calls.length;
+  await fill(env, NOW + 3 * 86_400_000);
+  assert.ok(env.AI.calls.length > before);
+  assert.equal(JSON.parse(await env.KV.get(key)).ai.v, 2);
+});

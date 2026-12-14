@@ -19,6 +19,9 @@ export const AI_FLAGS = {
   shaky_cam: 'Shaky camera',
 };
 
+// Bump when the prompt or output format changes, so every title gets re-summarized.
+export const AI_VERSION = 2;
+
 const MAX_TEXT_CHARS = 8000;
 const PER_ITEM_CHARS = 600;
 
@@ -47,8 +50,8 @@ const SCHEMA = {
     verdict: { type: 'string' },
     praise: { type: 'array', items: { type: 'string' } },
     dealbreakers: { type: 'array', items: { type: 'string' } },
-    pacing: { type: 'integer' },
-    tone: { type: 'integer' },
+    pacing: { type: 'integer', minimum: 1, maximum: 10 },
+    tone: { type: 'integer', minimum: 1, maximum: 10 },
     flags: { type: 'array', items: { type: 'string', enum: Object.keys(AI_FLAGS) } },
     divisive: { type: 'boolean' },
   },
@@ -75,14 +78,15 @@ export function buildMessages(meta, texts, scores) {
 
   const rules = lowData
     ? 'There are too few reviews to judge consensus. Return "verdict": "", empty "praise", "dealbreakers" and "flags", '
-      + '"divisive": false, and estimate pacing and tone from the synopsis and genres.'
+      + '"divisive": false, and estimate pacing and tone from the synopsis and genres, each an integer from 1 to 10 '
+      + '(pacing: 1 = slow-burn, 10 = relentless; tone: 1 = dark and heavy, 10 = light and comedic).'
     : [
       'Return a JSON object with these keys:',
       '- verdict: one sentence, at most 20 words, on what reviewers agree on and who it suits.',
       '- praise: up to 4 things reviewers repeatedly praise, each 1-4 words, lowercase (e.g. "lead performance", "tense set pieces").',
       '- dealbreakers: up to 3 recurring complaints that would make someone skip or quit it, each 1-5 words, lowercase (e.g. "slow first hour").',
-      '- pacing: integer 0-100 (0 = slow-burn or meditative, 50 = steady, 100 = relentless).',
-      '- tone: integer 0-100 (0 = dark, bleak or heavy, 50 = mixed, 100 = light, comedic or feel-good).',
+      '- pacing: integer from 1 to 10 (1 = slow-burn or meditative, 5 = steady, 10 = relentless).',
+      '- tone: integer from 1 to 10 (1 = dark, bleak or heavy, 5 = mixed, 10 = light, comedic or feel-good).',
       `- flags: only keys from this list that reviewers explicitly mention: ${Object.keys(AI_FLAGS).join(', ')}.`,
       '- divisive: true only if reactions are sharply split.',
       'Only list praise or complaints that at least two different reviewers make, unless there are fewer than 5 reviews.',
@@ -137,7 +141,12 @@ function cleanTags(list, max, maxWords) {
 
 export function sanitizeAI(obj, lowData) {
   if (!obj || typeof obj !== 'object') return null;
-  const int = (x, d) => (Number.isFinite(Number(x)) ? clamp(Math.round(Number(x)), 0, 100) : d);
+  // The model answers on a 1-10 scale; the app uses 0-100. Values above 10 are treated as 0-100 already.
+  const int = (x, d) => {
+    const n = Number(x);
+    if (x === null || x === '' || !Number.isFinite(n)) return d;
+    return n <= 10 ? Math.round((clamp(n, 1, 10) - 1) / 9 * 100) : clamp(Math.round(n), 0, 100);
+  };
   const verdict = lowData ? '' : truncate(String(obj.verdict || '').replace(/\s+/g, ' ').trim(), 180);
   return {
     verdict,
@@ -148,6 +157,7 @@ export function sanitizeAI(obj, lowData) {
     flags: lowData ? [] : [...new Set((Array.isArray(obj.flags) ? obj.flags : []).filter((f) => f in AI_FLAGS))],
     divisive: lowData ? false : Boolean(obj.divisive),
     lowData,
+    v: AI_VERSION,
   };
 }
 

@@ -33,24 +33,32 @@ export function parseMdblistRatings(data) {
 
 // ---------- Trakt: community comments (text for the AI) ----------
 
-export async function fetchTraktComments(run, env, type, imdbId, season) {
+export async function fetchTraktComments(run, env, type, imdbId, season, sinceDate) {
   const id = (env.TRAKT_CLIENT_ID || '').trim();
-  if (!id || !imdbId) return { items: [], total: 0 };
-  const path = type === 'movie'
-    ? `/movies/${imdbId}/comments/likes`
-    : season
-      ? `/shows/${imdbId}/seasons/${season}/comments/likes`
-      : `/shows/${imdbId}/comments/likes`;
-  const r = await getJson(run, `https://api.trakt.tv${path}?limit=25`, {
+  if (!id) return { items: [], total: 0, status: 'no key' };
+  if (!imdbId) return { items: [], total: 0, status: 'no IMDb id' };
+  const headers = {
     'Content-Type': 'application/json',
     'trakt-api-version': '2',
     'trakt-api-key': id,
     'User-Agent': 'Consensus/1.0 (personal discovery app)',
-  });
-  if (!r.ok || !Array.isArray(r.data)) return { items: [], total: 0 };
-  // Trakt already sorts by likes. Only the top comments are cleaned, and only their first part,
-  // because cleaning full texts is the most CPU-hungry step (the free plan allows 10 ms per run).
-  const usable = r.data.filter((c) => !c.spoiler && c.comment);
+  };
+  const get = (path, sort) => getJson(run, `https://api.trakt.tv${path}/comments/${sort}?limit=50`, headers);
+  const base = type === 'movie' ? `/movies/${imdbId}` : `/shows/${imdbId}`;
+  const first = await get(season ? `${base}/seasons/${season}` : base, 'likes');
+  let list = first.ok && Array.isArray(first.data) ? first.data : [];
+  let status = first.status;
+  // People rarely comment on a season page; recent comments on the show mostly discuss the new season.
+  if (season && list.length < 5 && run.sub.left > 1) {
+    const recent = await get(base, 'newest');
+    status = `${status}+${recent.status}`;
+    if (recent.ok && Array.isArray(recent.data)) {
+      list = list.concat(recent.data.filter((c) => (c.created_at || '').slice(0, 10) >= (sinceDate || '')));
+    }
+  }
+  // Only the top comments are cleaned, and only their first part: cleaning full texts is the most
+  // CPU-hungry step and the free plan allows 10 ms per run.
+  const usable = list.filter((c) => !c.spoiler && c.comment).sort((a, b) => (b.likes || 0) - (a.likes || 0));
   const items = usable.slice(0, MAX_ITEMS)
     .map((c) => ({
       src: 'Trakt comment',
@@ -60,7 +68,7 @@ export async function fetchTraktComments(run, env, type, imdbId, season) {
       date: (c.created_at || '').slice(0, 10),
     }))
     .filter((c) => c.text.length >= 25);
-  return { items, total: usable.length };
+  return { items, total: usable.length, status: String(status) };
 }
 
 // ---------- TMDB reviews (already in the details response) ----------
