@@ -9,7 +9,7 @@ An Android app for picking what to watch from the last 90 days of movies and TV,
 ## How it fits together
 
 ```
-Cloudflare Worker (every 15 min)                         Android app
+Cloudflare Worker (every 10 min)                         Android app
   TMDB discover ──► new releases (90 days)                 downloads /feed once
   per title: TMDB details + reviews                        ranks it with your sliders
              MDBList scores, Trakt comments                caches it for offline use
@@ -47,7 +47,7 @@ Actions → **Build and deploy** → **Run workflow**. It will:
 1. test the Worker, create its KV storage, deploy it, upload the secrets, and run it once;
 2. build the APK with the Worker's URL built in, and publish it under **Releases**.
 
-The "Run the pipeline once and show status" step prints what happened. The first run fills in about 4 titles; after that the Worker adds 4 more every 15 minutes, so the full list (~250 titles) is ready within a day.
+The "Run the pipeline once and show status" step prints what happened. The first run of each day only discovers new releases; after that the Worker fills in 2 titles every 10 minutes, so the full list (~250 titles) is ready within about a day.
 
 ### 5. Install on the phone
 
@@ -69,7 +69,7 @@ In `worker/wrangler.toml` under `[vars]`:
 | Setting | Default | What it does |
 |---|---|---|
 | `WINDOW_DAYS` | 90 | How far back "new" goes |
-| `BATCH_SIZE` | 4 | Titles per 15-minute run. Raise it only on the paid Workers plan (the free plan allows 10 ms of CPU and 50 outside requests per run) |
+| `BATCH_SIZE` | 2 | Titles per 10-minute run. Raise it only on the paid Workers plan: the free plan allows 10 ms of CPU and 50 outside requests per run, and a run that goes over is cut off without saving |
 | `AI_MODEL` | `@cf/google/gemma-4-26b-a4b-it` | Workers AI model for the summaries. `@cf/meta/llama-3.3-70b-instruct-fp8-fast` writes better tags but costs about 5× the neurons |
 | `DAILY_NEURON_BUDGET` | 9000 | Summaries pause for the day when this is reached (free allowance is 10,000) |
 | `REGION` | US | Release dates and streaming services country |

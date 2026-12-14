@@ -80,10 +80,13 @@ function isDue(e, nowMs, aiRoom) {
 }
 
 export function pickBatch(state, nowMs, n, aiRoom) {
-  return Object.entries(state.index)
+  const due = Object.entries(state.index)
     .filter(([, e]) => isDue(e, nowMs, aiRoom))
-    .sort(([, a], [, b]) => (!a.processedAt - !b.processedAt) * -1 || (b.pop || 0) - (a.pop || 0))
-    .slice(0, n);
+    .sort(([, a], [, b]) => (!a.processedAt - !b.processedAt) * -1 || (b.pop || 0) - (a.pop || 0));
+  // If a run gets cut off (e.g. by the CPU limit) nothing is saved, so the same title would come up
+  // first forever. Rotating the starting point between runs keeps one bad title from blocking the rest.
+  const start = due.length > n ? Math.floor(nowMs / 600_000) % Math.min(3, due.length) : 0;
+  return [...due.slice(start), ...due.slice(0, start)].slice(0, n);
 }
 
 /**
@@ -137,8 +140,8 @@ export async function buildRecord(env, c, run, key, entry, prev, nowMs, aiPlan) 
     fetchTraktComments(run, env, type, imdbId, season),
   ]);
   const reviews = tmdbReviews(d, seasonLabel ? date : null);
-  const texts = selectTexts(reviews, comments);
-  const nText = reviews.length + comments.length;
+  const texts = selectTexts(reviews.items, comments.items);
+  const nText = reviews.total + comments.total;
   const scores = computeScores(mdb.ratings, { avg: d.vote_average || 0, count: d.vote_count || 0 });
 
   const meta = {
@@ -319,7 +322,8 @@ export async function runPipeline(env, nowMs = Date.now(), opts = {}) {
   }
 
   const aiRoom = c.neuronBudget - state.budget.neurons > AI_RESERVE;
-  const picks = pickBatch(state, nowMs, opts.limit || c.batchSize, aiRoom);
+  // Discovery gets a run to itself so each run stays inside the free plan's 10 ms CPU limit.
+  const picks = summary.discovered && !opts.alsoProcess ? [] : pickBatch(state, nowMs, opts.limit || c.batchSize, aiRoom);
   for (const [key, entry] of picks) {
     if (run.sub.left < 4) break;
     try {

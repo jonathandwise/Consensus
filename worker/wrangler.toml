@@ -3,9 +3,10 @@ main = "src/index.js"
 compatibility_date = "2025-09-01"
 workers_dev = true
 
-# Runs every 15 minutes. Each run discovers new releases once a day, then enriches a few titles.
+# Runs every 10 minutes. The first run each day only discovers new releases; every other run
+# enriches a couple of titles. Small runs keep each one inside the free plan's 10 ms CPU limit.
 [triggers]
-crons = ["*/15 * * * *"]
+crons = ["*/10 * * * *"]
 
 [ai]
 binding = "AI"
@@ -18,7 +19,7 @@ id = "__KV_NAMESPACE_ID__"
 [vars]
 REGION = "US"
 WINDOW_DAYS = "90"
-BATCH_SIZE = "4"
+BATCH_SIZE = "2"
 AI_MODEL = "@cf/google/gemma-4-26b-a4b-it"
 AI_FALLBACK_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 DAILY_NEURON_BUDGET = "9000"

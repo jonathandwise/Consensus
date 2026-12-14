@@ -71,7 +71,11 @@ jobs:
           ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
           URL: ${{ steps.prep.outputs.url }}
         run: |
+          sleep 20 # let the freshly uploaded secrets take effect
           if [ -n "$ADMIN_TOKEN" ]; then
+            echo "Run 1 (discovery, or titles if discovery already ran today):"
+            curl -s --max-time 150 "$URL/admin/run?token=$ADMIN_TOKEN" | head -c 3000 || true
+            echo; echo "Run 2:"
             curl -s --max-time 150 "$URL/admin/run?token=$ADMIN_TOKEN" | head -c 3000 || true
             echo
           fi

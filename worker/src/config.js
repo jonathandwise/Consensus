@@ -9,7 +9,7 @@ export function config(env) {
   return {
     region: (env.REGION || 'US').toUpperCase(),
     windowDays: num(env.WINDOW_DAYS, 90),
-    batchSize: num(env.BATCH_SIZE, 4),
+    batchSize: num(env.BATCH_SIZE, 2),
     model: env.AI_MODEL || '@cf/google/gemma-4-26b-a4b-it',
     fallbackModel: env.AI_FALLBACK_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
     neuronBudget: num(env.DAILY_NEURON_BUDGET, 9000),

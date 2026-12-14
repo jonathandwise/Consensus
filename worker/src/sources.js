@@ -1,5 +1,9 @@
 import { cleanText, getJson } from './util.js';
 
+// Reviews/comments kept per source, and raw characters cleaned per item (the prompt uses 600).
+const MAX_ITEMS = 15;
+const RAW_CHARS = 900;
+
 // ---------- MDBList: critic and audience scores (RT, Metacritic, IMDb, Letterboxd, Trakt, ...) ----------
 
 export async function fetchMdblist(run, env, type, tmdbId) {
@@ -31,7 +35,7 @@ export function parseMdblistRatings(data) {
 
 export async function fetchTraktComments(run, env, type, imdbId, season) {
   const id = (env.TRAKT_CLIENT_ID || '').trim();
-  if (!id || !imdbId) return [];
+  if (!id || !imdbId) return { items: [], total: 0 };
   const path = type === 'movie'
     ? `/movies/${imdbId}/comments/likes`
     : season
@@ -43,30 +47,36 @@ export async function fetchTraktComments(run, env, type, imdbId, season) {
     'trakt-api-key': id,
     'User-Agent': 'Consensus/1.0 (personal discovery app)',
   });
-  if (!r.ok || !Array.isArray(r.data)) return [];
-  return r.data
-    .filter((c) => !c.spoiler && c.comment)
+  if (!r.ok || !Array.isArray(r.data)) return { items: [], total: 0 };
+  // Trakt already sorts by likes. Only the top comments are cleaned, and only their first part,
+  // because cleaning full texts is the most CPU-hungry step (the free plan allows 10 ms per run).
+  const usable = r.data.filter((c) => !c.spoiler && c.comment);
+  const items = usable.slice(0, MAX_ITEMS)
     .map((c) => ({
       src: 'Trakt comment',
-      text: cleanText(c.comment),
+      text: cleanText(String(c.comment).slice(0, RAW_CHARS)),
       rating: Number.isFinite(c.user_stats?.rating) ? c.user_stats.rating : (Number.isFinite(c.user_rating) ? c.user_rating : null),
       likes: c.likes || 0,
       date: (c.created_at || '').slice(0, 10),
     }))
     .filter((c) => c.text.length >= 25);
+  return { items, total: usable.length };
 }
 
 // ---------- TMDB reviews (already in the details response) ----------
 
 export function tmdbReviews(details, sinceDate) {
-  return (details.reviews?.results || [])
+  const raw = (details.reviews?.results || [])
+    .filter((r) => r.content && (!sinceDate || (r.created_at || '').slice(0, 10) >= sinceDate))
+    .sort((a, b) => ((a.created_at || '') < (b.created_at || '') ? 1 : -1));
+  const items = raw.slice(0, MAX_ITEMS)
     .map((r) => ({
       src: 'TMDB review',
-      text: cleanText(r.content),
+      text: cleanText(String(r.content).slice(0, RAW_CHARS)),
       rating: Number.isFinite(r.author_details?.rating) ? r.author_details.rating : null,
       likes: 0,
       date: (r.created_at || '').slice(0, 10),
     }))
-    .filter((r) => r.text.length >= 40 && (!sinceDate || r.date >= sinceDate))
-    .sort((a, b) => (a.date < b.date ? 1 : -1));
+    .filter((r) => r.text.length >= 40);
+  return { items, total: raw.length };
 }

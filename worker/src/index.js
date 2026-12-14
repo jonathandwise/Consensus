@@ -24,7 +24,7 @@ export default {
     if (path === '/feed') {
       const body = await env.KV.get(FEED_KEY);
       if (!body) {
-        return json({ v: 1, generatedAt: null, count: 0, items: [], note: 'Warming up: the first titles appear within about 15 minutes of deploying.' });
+        return json({ v: 1, generatedAt: null, count: 0, items: [], note: 'Warming up: the first titles appear within about 20 minutes of deploying.' });
       }
       return new Response(body, { headers: { ...JSON_HEADERS, 'cache-control': 'public, max-age=600' } });
     }
@@ -55,6 +55,7 @@ export default {
   },
 
   async scheduled(event, env) {
-    await runPipeline(env, Date.now());
+    const s = await runPipeline(env, Date.now());
+    console.log(JSON.stringify({ run: 'scheduled', ...s }));
   },
 };
